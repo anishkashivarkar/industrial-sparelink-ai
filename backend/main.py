@@ -14,7 +14,6 @@ from fastapi import UploadFile, File
 from PIL import Image
 from fastapi.staticfiles import StaticFiles
 
-
 # Create database tables
 Base.metadata.create_all(bind=engine)
 
@@ -22,7 +21,7 @@ Base.metadata.create_all(bind=engine)
 app = FastAPI(
     title="Industrial SpareLink AI",
     description="AI-powered industrial spare parts discovery platform",
-    version="1.0.0"
+    version="1.0.0",
 )
 
 # Image storage configuration
@@ -31,21 +30,14 @@ UPLOAD_DIR = "uploads"
 
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 
-app.mount(
-    "/uploads",
-    StaticFiles(directory=UPLOAD_DIR),
-    name="uploads"
-)
+app.mount("/uploads", StaticFiles(directory=UPLOAD_DIR), name="uploads")
 
 
 # Home Route
 @app.get("/")
 def home():
 
-    return {
-        "message": "Industrial SpareLink AI is running",
-        "status": "Success"
-    }
+    return {"message": "Industrial SpareLink AI is running", "status": "Success"}
 
 
 # Health Check
@@ -57,20 +49,16 @@ def health_check():
 
 # Add Supplier
 @app.post("/suppliers", response_model=schemas.SupplierResponse)
-def add_supplier(
-    supplier: schemas.SupplierCreate,
-    db: Session = Depends(get_db)
-):
+def add_supplier(supplier: schemas.SupplierCreate, db: Session = Depends(get_db)):
 
-    existing_supplier = db.query(models.Supplier).filter(
-        models.Supplier.email == supplier.email
-    ).first()
+    existing_supplier = (
+        db.query(models.Supplier)
+        .filter(models.Supplier.email == supplier.email)
+        .first()
+    )
 
     if existing_supplier:
-        raise HTTPException(
-            status_code=400,
-            detail="Supplier email already registered"
-        )
+        raise HTTPException(status_code=400, detail="Supplier email already registered")
 
     new_supplier = models.Supplier(**supplier.model_dump())
 
@@ -92,20 +80,14 @@ def get_suppliers(db: Session = Depends(get_db)):
 
 # Add Spare Part
 @app.post("/parts", response_model=schemas.SparePartResponse)
-def add_spare_part(
-    part: schemas.SparePartCreate,
-    db: Session = Depends(get_db)
-):
+def add_spare_part(part: schemas.SparePartCreate, db: Session = Depends(get_db)):
 
-    supplier = db.query(models.Supplier).filter(
-        models.Supplier.id == part.supplier_id
-    ).first()
+    supplier = (
+        db.query(models.Supplier).filter(models.Supplier.id == part.supplier_id).first()
+    )
 
     if not supplier:
-        raise HTTPException(
-            status_code=404,
-            detail="Supplier not found"
-        )
+        raise HTTPException(status_code=404, detail="Supplier not found")
 
     new_part = models.SparePart(**part.model_dump())
 
@@ -124,30 +106,34 @@ def get_parts(db: Session = Depends(get_db)):
 
     return db.query(models.SparePart).all()
 
+
+@app.delete("/parts/{part_id}")
+def delete_part(part_id: int, db: Session = Depends(get_db)):
+
+    part = db.query(models.SparePart).filter(models.SparePart.id == part_id).first()
+
+    if not part:
+        raise HTTPException(status_code=404, detail="Spare part not found")
+
+    db.delete(part)
+    db.commit()
+
+    return {"message": "Spare part deleted successfully"}
+
+
 # Intelligent Spare Part Search
 
+
 @app.get("/search")
-def search_spare_parts(
-    query: str,
-    db: Session = Depends(get_db)
-):
+def search_spare_parts(query: str, db: Session = Depends(get_db)):
 
-    spare_parts = db.query(
-        models.SparePart
-    ).filter(
-        models.SparePart.quantity > 0
-    ).all()
+    spare_parts = db.query(models.SparePart).filter(models.SparePart.quantity > 0).all()
 
-    results = match_spare_parts(
-        query,
-        spare_parts
-    )
+    results = match_spare_parts(query, spare_parts)
 
-    return {
-        "query": query,
-        "total_matches": len(results),
-        "results": results
-    }
+    return {"query": query, "total_matches": len(results), "results": results}
+
+
 @app.post("/upload-image")
 async def upload_image(file: UploadFile = File(...)):
 
@@ -157,8 +143,7 @@ async def upload_image(file: UploadFile = File(...)):
 
     if extension not in allowed_extensions:
         raise HTTPException(
-            status_code=400,
-            detail="Only JPG, JPEG, PNG and WEBP images are allowed."
+            status_code=400, detail="Only JPG, JPEG, PNG and WEBP images are allowed."
         )
 
     filename = f"{uuid.uuid4().hex}{extension}"
@@ -170,8 +155,7 @@ async def upload_image(file: UploadFile = File(...)):
 
         if len(contents) > 5 * 1024 * 1024:
             raise HTTPException(
-                status_code=400,
-                detail="Image size must be less than 5 MB."
+                status_code=400, detail="Image size must be less than 5 MB."
             )
 
         from io import BytesIO
@@ -184,15 +168,11 @@ async def upload_image(file: UploadFile = File(...)):
 
         return {
             "message": "Image uploaded successfully",
-            "image_path": f"/uploads/{filename}"
+            "image_path": f"/uploads/{filename}",
         }
 
     except HTTPException:
         raise
 
     except Exception:
-        raise HTTPException(
-            status_code=400,
-            detail="Invalid image file."
-        )
-    
+        raise HTTPException(status_code=400, detail="Invalid image file.")

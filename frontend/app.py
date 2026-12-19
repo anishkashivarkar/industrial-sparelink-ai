@@ -406,7 +406,10 @@ elif page == "View Inventory":
             st.success(f"{len(parts)} inventory records found.")
 
             for part in parts:
+                part_id = part["id"]
+
                 with st.container(border=True):
+
                     st.subheader(f"⚙️ {part['name']}")
 
                     if part.get("image_path"):
@@ -420,10 +423,47 @@ elif page == "View Inventory":
                     col3.metric("Price", f"₹{part['price']}")
 
                     st.write(f"Category: {part.get('category') or 'Not specified'}")
+
                     st.write(
                         f"Description: {part.get('description') or 'Not available'}"
                     )
+
                     st.write(f"Supplier ID: {part['supplier_id']}")
+
+                    st.divider()
+
+                    confirm_key = f"confirm_delete_{part_id}"
+
+                    if not st.session_state.get(confirm_key, False):
+
+                        if st.button("🗑️ Delete Spare Part", key=f"delete_{part_id}"):
+                            st.session_state[confirm_key] = True
+                            st.rerun()
+
+                    else:
+
+                        st.warning(f"Are you sure you want to delete {part['name']}?")
+
+                        col_a, col_b = st.columns(2)
+
+                        if col_a.button("Yes, Delete", key=f"confirm_{part_id}"):
+                            try:
+                                delete_response = requests.delete(
+                                    f"{API_URL}/parts/{part_id}", timeout=15
+                                )
+
+                                delete_response.raise_for_status()
+
+                                st.session_state[confirm_key] = False
+                                st.success("Spare part deleted successfully!")
+                                st.rerun()
+
+                            except requests.exceptions.RequestException as e:
+                                st.error(f"Unable to delete spare part: {e}")
+
+                        if col_b.button("Cancel", key=f"cancel_{part_id}"):
+                            st.session_state[confirm_key] = False
+                            st.rerun()
 
         else:
             st.info("No spare parts available yet.")
