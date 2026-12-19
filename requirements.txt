@@ -7,4 +7,3 @@ requests
 rapidfuzz
 python-multipart
 pillow
-
