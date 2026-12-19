@@ -7,7 +7,7 @@ import requests
 
 st.set_page_config(page_title="Industrial SpareLink AI", page_icon="⚙️", layout="wide")
 
-API_URL = "http://127.0.0.1:8000"
+API_URL = "https://industrial-sparelink-ai-1.onrender.com"
 
 
 # --------------------------------
@@ -333,6 +333,7 @@ elif page == "Supplier Portal":
             part_number = st.text_input("Part Number")
             category = st.text_input("Category")
             description = st.text_area("Description")
+
             uploaded_image = st.file_uploader(
                 "Upload Spare Part Image", type=["jpg", "jpeg", "png", "webp"]
             )
@@ -343,51 +344,50 @@ elif page == "Supplier Portal":
 
             add_part_button = st.form_submit_button("Add Spare Part / Add Another")
 
-    if add_part_button:
-        image_path = None
+        if add_part_button:
+            image_path = None
 
-        try:
-            if uploaded_image is not None:
-                files = {
-                    "file": (
-                        uploaded_image.name,
-                        uploaded_image.getvalue(),
-                        uploaded_image.type,
+            try:
+                if uploaded_image is not None:
+                    files = {
+                        "file": (
+                            uploaded_image.name,
+                            uploaded_image.getvalue(),
+                            uploaded_image.type,
+                        )
+                    }
+                    upload_response = requests.post(
+                        f"{API_URL}/upload-image",
+                        files=files,
+                        timeout=30,
                     )
+                    upload_response.raise_for_status()
+                    image_path = upload_response.json()["image_path"]
+
+                part_data = {
+                    "name": part_name,
+                    "part_number": part_number,
+                    "category": category,
+                    "description": description,
+                    "quantity": quantity,
+                    "price": price,
+                    "supplier_id": selected_supplier_id,
+                    "image_path": image_path,
                 }
 
-                upload_response = requests.post(
-                    f"{API_URL}/upload-image",
-                    files=files,
-                    timeout=30,
+                response = requests.post(
+                    f"{API_URL}/parts",
+                    json=part_data,
+                    timeout=15,
                 )
-                upload_response.raise_for_status()
-                image_path = upload_response.json()["image_path"]
+                response.raise_for_status()
 
-            part_data = {
-                "name": part_name,
-                "part_number": part_number,
-                "category": category,
-                "description": description,
-                "quantity": quantity,
-                "price": price,
-                "supplier_id": selected_supplier_id,
-                "image_path": image_path,
-            }
+                st.success("Spare part added successfully!")
+                if image_path:
+                    st.success("Image uploaded successfully!")
 
-            response = requests.post(
-                f"{API_URL}/parts",
-                json=part_data,
-                timeout=15,
-            )
-            response.raise_for_status()
-
-            st.success("Spare part added successfully!")
-            if image_path:
-                st.success("Image uploaded successfully!")
-
-        except requests.exceptions.RequestException as e:
-            st.error(f"Unable to save spare part: {e}")
+            except requests.exceptions.RequestException as e:
+                st.error(f"Unable to save spare part: {e}")
 
 elif page == "View Inventory":
 
