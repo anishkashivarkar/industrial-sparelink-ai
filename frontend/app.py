@@ -9,7 +9,6 @@ st.set_page_config(page_title="Industrial SpareLink AI", page_icon="⚙️", lay
 
 API_URL = "https://industrial-sparelink-ai-1.onrender.com"
 
-
 # --------------------------------
 # CUSTOM CSS
 # --------------------------------
@@ -398,7 +397,11 @@ elif page == "View Inventory":
         st.rerun()
 
     try:
-        response = requests.get(f"{API_URL}/parts", timeout=15)
+        response = requests.get(
+            "https://industrial-sparelink-ai-1.onrender.com/parts", timeout=30
+        )
+        st.write("API STATUS:", response.status_code)
+        st.write("API DATA:", response.json())
         response.raise_for_status()
         parts = response.json()
 
@@ -413,7 +416,12 @@ elif page == "View Inventory":
                     st.subheader(f"⚙️ {part['name']}")
 
                     if part.get("image_path"):
-                        image_url = f"{API_URL}{part['image_path']}"
+                        raw_path = part["image_path"]
+                        image_url = (
+                            raw_path
+                            if raw_path.startswith(("http://", "https://"))
+                            else f"{API_URL}{raw_path}"
+                        )
                         st.image(image_url, width=250)
 
                     col1, col2, col3 = st.columns(3)

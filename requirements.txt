@@ -7,3 +7,4 @@ requests
 rapidfuzz
 python-multipart
 pillow
+psycopg2-binary

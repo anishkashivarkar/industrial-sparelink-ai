@@ -8,6 +8,7 @@ from backend import models, schemas
 import os
 import uuid
 import shutil
+import requests
 
 from pathlib import Path
 from fastapi import UploadFile, File
@@ -24,9 +25,12 @@ app = FastAPI(
     version="1.0.0",
 )
 
-# Image storage configuration
+# Image storage configuration (uses Supabase Storage when configured, local disk otherwise)
 
 UPLOAD_DIR = "uploads"
+SUPABASE_URL = os.getenv("SUPABASE_URL", "").strip().rstrip("/")
+SUPABASE_KEY = os.getenv("SUPABASE_KEY", "").strip()
+SUPABASE_BUCKET = os.getenv("SUPABASE_BUCKET", "sparepart-images").strip()
 
 os.makedirs(UPLOAD_DIR, exist_ok=True)
 
@@ -162,6 +166,43 @@ async def upload_image(file: UploadFile = File(...)):
 
         image = Image.open(BytesIO(contents))
         image.verify()
+
+        if SUPABASE_URL and SUPABASE_KEY:
+            mime_types = {
+                ".jpg": "image/jpeg",
+                ".jpeg": "image/jpeg",
+                ".png": "image/png",
+                ".webp": "image/webp",
+            }
+            content_type = mime_types[extension]
+            headers = {
+                "apikey": SUPABASE_KEY,
+                "Content-Type": content_type,
+            }
+            if not SUPABASE_KEY.startswith("sb_secret_"):
+                headers["Authorization"] = f"Bearer {SUPABASE_KEY}"
+
+            upload_url = f"{SUPABASE_URL}/storage/v1/object/{SUPABASE_BUCKET}/{filename}"
+            supabase_response = requests.post(
+                upload_url,
+                headers=headers,
+                data=contents,
+                timeout=30,
+            )
+
+            if not supabase_response.ok:
+                raise HTTPException(
+                    status_code=502,
+                    detail=f"Image storage upload failed ({supabase_response.status_code}).",
+                )
+
+            public_url = (
+                f"{SUPABASE_URL}/storage/v1/object/public/{SUPABASE_BUCKET}/{filename}"
+            )
+            return {
+                "message": "Image uploaded successfully",
+                "image_path": public_url,
+            }
 
         with open(file_path, "wb") as buffer:
             buffer.write(contents)
