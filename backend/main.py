@@ -14,6 +14,8 @@ from fastapi import UploadFile, File
 from PIL import Image
 from fastapi.staticfiles import StaticFiles
 
+from supabase import create_client
+
 # Create database tables
 Base.metadata.create_all(bind=engine)
 
@@ -146,10 +148,6 @@ async def upload_image(file: UploadFile = File(...)):
             status_code=400, detail="Only JPG, JPEG, PNG and WEBP images are allowed."
         )
 
-    filename = f"{uuid.uuid4().hex}{extension}"
-
-    file_path = os.path.join(UPLOAD_DIR, filename)
-
     try:
         contents = await file.read()
 
@@ -163,16 +161,37 @@ async def upload_image(file: UploadFile = File(...)):
         image = Image.open(BytesIO(contents))
         image.verify()
 
-        with open(file_path, "wb") as buffer:
-            buffer.write(contents)
+        filename = f"{uuid.uuid4().hex}{extension}"
 
-        return {
-            "message": "Image uploaded successfully",
-            "image_path": f"/uploads/{filename}",
+        content_types = {
+            ".jpg": "image/jpeg",
+            ".jpeg": "image/jpeg",
+            ".png": "image/png",
+            ".webp": "image/webp",
         }
+
+        supabase_url = os.getenv("SUPABASE_URL")
+        supabase_key = os.getenv("SUPABASE_KEY")
+
+        if not supabase_url or not supabase_key:
+            raise HTTPException(
+                status_code=500, detail="Supabase credentials are missing."
+            )
+
+        supabase = create_client(supabase_url, supabase_key)
+
+        supabase.storage.from_("spare-part-images").upload(
+            filename,
+            contents,
+            file_options={"content-type": content_types[extension], "upsert": "false"},
+        )
+
+        image_url = supabase.storage.from_("spare-part-images").get_public_url(filename)
+
+        return {"message": "Image uploaded successfully", "image_path": image_url}
 
     except HTTPException:
         raise
 
-    except Exception:
-        raise HTTPException(status_code=400, detail="Invalid image file.")
+    except Exception as e:
+        raise HTTPException(status_code=500, detail=f"Image upload failed: {str(e)}")

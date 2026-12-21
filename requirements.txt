@@ -8,3 +8,4 @@ rapidfuzz
 python-multipart
 pillow
 psycopg[binary]
+supabase

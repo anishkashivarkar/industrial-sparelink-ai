@@ -7,7 +7,7 @@ import requests
 
 st.set_page_config(page_title="Industrial SpareLink AI", page_icon="⚙️", layout="wide")
 
-API_URL = "https://industrial-sparelink-ai-1.onrender.com"
+API_URL = "https://industrial-sparelink-ai.onrender.com"
 
 # --------------------------------
 # CUSTOM CSS
@@ -397,11 +397,11 @@ elif page == "View Inventory":
         st.rerun()
 
     try:
-        response = requests.get(
-            "https://industrial-sparelink-ai-1.onrender.com/parts", timeout=30
-        )
-        st.write("API STATUS:", response.status_code)
-        st.write("API DATA:", response.json())
+
+        response = requests.get(f"{API_URL}/parts", timeout=30)
+
+        # st.write("API STATUS:", response.status_code)
+        # st.write("API DATA:", response.json())
         response.raise_for_status()
         parts = response.json()
 
@@ -416,8 +416,11 @@ elif page == "View Inventory":
                     st.subheader(f"⚙️ {part['name']}")
 
                     if part.get("image_path"):
-                        image_url = image_url = (
-                            f"https://industrial-sparelink-ai-1.onrender.com{part['image_path']}"
+
+                        image_url = (
+                            part["image_path"]
+                            if part["image_path"].startswith("http")
+                            else f"{API_URL}{part['image_path']}"
                         )
                         st.image(image_url, width=250)
 
